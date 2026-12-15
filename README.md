@@ -18,11 +18,15 @@ Ogni contributo è salvato prima sul telefono e poi inviato: se la rete cade, pa
 
 Finché `js/firebase-config.js` è vuoto l'app funziona in **modalità demo**: i dati restano nel browser del singolo dispositivo. Serve per provare, non per il walkabout.
 
-Per la modalità reale serve un progetto Firebase:
+Per la modalità reale serve un progetto Firebase sul **piano gratuito** (Spark, senza carta di credito). Si usano solo Firestore e Hosting: foto e suoni vengono salvati in Firestore, quindi non serve Storage.
 
-1. Creare il progetto, attivare **Firestore** e **Storage** (regione europea).
+1. Creare il progetto su console.firebase.google.com e attivare **Firestore** (regione europea, es. `eur3`).
 2. Registrare un'app web e incollare la configurazione in `js/firebase-config.js`.
 3. Pubblicare regole e sito: `firebase deploy`.
+
+## Identità visiva
+
+Colori, carattere (Poppins, incluso nel repository) e marchio stanno in `css/identita.css`, ripresi dal questionario (`Fioriture-Civiche/questionario`). È il file da copiare nei prossimi strumenti del progetto.
 
 ## Provare in locale
 

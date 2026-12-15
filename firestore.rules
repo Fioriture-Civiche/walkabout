@@ -15,6 +15,15 @@ service cloud.firestore {
         && request.resource.data.text.size() <= 280;
       allow update, delete: if false;
     }
+    // Foto e suoni: si leggono uno alla volta, niente elenco.
+    match /walks/{walkId}/media/{entryId} {
+      allow get: if true;
+      allow create: if request.resource.data.walkId == walkId
+        && request.resource.data.id == entryId
+        && request.resource.data.dati is bytes
+        && request.resource.data.tipo.matches('image/jpeg|audio/.*');
+      allow list, update, delete: if false;
+    }
     match /walks/{walkId}/notes/{noteId} {
       allow read: if true;
       allow create: if request.resource.data.walkId == walkId

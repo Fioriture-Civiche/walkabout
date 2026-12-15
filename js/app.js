@@ -1,7 +1,7 @@
 // Strumento per ragazze e ragazzi: una tappa alla volta, cinque passi.
 
 import { walkCorrente, DOMANDE, CONSEGNE, COLORI, AUDIO_MAX_SEC } from './config.js';
-import { salvaContributo, sincronizza, inAttesa, nuovoId, DEMO } from './store.js';
+import { salvaContributo, sincronizza, inAttesa, nuovoId, DEMO, MAX_MEDIA } from './store.js';
 
 const walk = walkCorrente();
 const $ = (id) => document.getElementById(id);
@@ -37,6 +37,7 @@ function mostra(html, passo) {
   const i = PASSI.indexOf(passo);
   $('passi').hidden = i < 0;
   $('indietro').hidden = i < 0;
+  $('marchio').hidden = i >= 0;
   if (i >= 0) {
     $('passi').innerHTML = PASSI.map((_, n) => `<span class="${n <= i ? 'fatto' : ''}"></span>`).join('');
     $('indietro').onclick = () => (i === 0 ? home() : VAI[PASSI[i - 1]]());
@@ -163,6 +164,7 @@ const VAI = {
         <button class="scelta mezzo" id="audio"><span class="faccia">🎙️</span>Suono</button>
       </div>
       <input type="file" id="file" accept="image/*" capture="environment" hidden>
+      <p style="font-size:14px">Per favore non inquadrare persone.</p>
       <div id="errore"></div>
       <div class="fondo"><button class="secondario" id="salta">Salta questo passo</button></div>`,
       'media',
@@ -268,15 +270,19 @@ function anteprima() {
 
 // ---------- foto ----------
 
-async function rimpicciolisci(file, lato = 1600) {
+async function rimpicciolisci(file) {
   const img = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file));
-  const scala = Math.min(1, lato / Math.max(img.width, img.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(img.width * scala);
-  canvas.height = Math.round(img.height * scala);
-  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
   // Ridisegnare la foto toglie anche i metadati (posizione, modello del telefono).
-  return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('toBlob'))), 'image/jpeg', 0.82));
+  for (const lato of [1280, 960, 720, 480]) {
+    const scala = Math.min(1, lato / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scala);
+    canvas.height = Math.round(img.height * scala);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.78));
+    if (blob && blob.size <= MAX_MEDIA) return blob;
+  }
+  throw new Error('Foto troppo grande');
 }
 
 // ---------- audio ----------
@@ -291,7 +297,7 @@ async function registra() {
     return;
   }
   const tipo = ['audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported(t));
-  const rec = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined);
+  const rec = new MediaRecorder(stream, { ...(tipo && { mimeType: tipo }), audioBitsPerSecond: 48000 });
   const pezzi = [];
   let annullato = false;
   let timer;
@@ -323,7 +329,13 @@ async function registra() {
     stream.getTracks().forEach((t) => t.stop());
     if (annullato) return;
     pulizia = null;
-    bozza.blob = new Blob(pezzi, { type: (rec.mimeType || tipo || 'audio/webm').split(';')[0] });
+    const blob = new Blob(pezzi, { type: (rec.mimeType || tipo || 'audio/webm').split(';')[0] });
+    if (!blob.size || blob.size > MAX_MEDIA) {
+      VAI.media();
+      $('errore').innerHTML = '<div class="avviso">La registrazione non è riuscita. Riprova, oppure scatta una foto.</div>';
+      return;
+    }
+    bozza.blob = blob;
     bozza.mediaType = 'audio';
     anteprima();
   };

@@ -2,12 +2,18 @@
 //
 // Ogni contributo viene prima salvato sul telefono (IndexedDB, "outbox") e poi
 // inviato: così non si perde niente se in strada la rete va e viene.
-// La destinazione è Firebase (Firestore + Storage) se configurato, altrimenti
-// il browser stesso (modalità demo).
+// La destinazione è Firebase (solo Firestore, piano gratuito) se configurato,
+// altrimenti il browser stesso (modalità demo).
+//
+// Foto e suoni stanno in Firestore, in documenti separati dai contributi
+// (walks/{walk}/media/{id}): per questo devono restare sotto MAX_MEDIA.
 
 import { firebaseConfig, FIREBASE_SDK } from './firebase-config.js';
 
 export const DEMO = !firebaseConfig.apiKey;
+
+// Un documento Firestore non può superare 1 MB.
+export const MAX_MEDIA = 900_000;
 
 // ---------- IndexedDB ----------
 
@@ -44,13 +50,11 @@ const idbDel = (s, k) => idb(s, 'readwrite', (o) => o.delete(k));
 let fbPromise;
 function fb() {
   fbPromise ??= (async () => {
-    const [app, fs, st] = await Promise.all([
+    const [app, fs] = await Promise.all([
       import(`${FIREBASE_SDK}/firebase-app.js`),
       import(`${FIREBASE_SDK}/firebase-firestore.js`),
-      import(`${FIREBASE_SDK}/firebase-storage.js`),
     ]);
-    const a = app.initializeApp(firebaseConfig);
-    return { fs, st, db: fs.getFirestore(a), storage: st.getStorage(a) };
+    return { fs, db: fs.getFirestore(app.initializeApp(firebaseConfig)) };
   })();
   return fbPromise;
 }
@@ -71,21 +75,20 @@ export function nuovoId() {
   return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
 }
 
-const ESTENSIONI = { 'image/jpeg': 'jpg', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' };
-
 async function invia(item) {
   const { blob, ...entry } = item;
   if (DEMO) {
     await idbPut('entries', item);
     return;
   }
-  const { fs, st, db: fdb, storage } = await fb();
-  if (blob && !entry.mediaUrl) {
-    const tipo = blob.type.split(';')[0];
-    const est = ESTENSIONI[tipo] || 'bin';
-    const r = st.ref(storage, `walks/${entry.walkId}/${entry.id}.${est}`);
-    await st.uploadBytes(r, blob, { contentType: tipo });
-    entry.mediaUrl = await st.getDownloadURL(r);
+  const { fs, db: fdb } = await fb();
+  if (blob) {
+    await fs.setDoc(fs.doc(fdb, 'walks', entry.walkId, 'media', entry.id), {
+      id: entry.id,
+      walkId: entry.walkId,
+      tipo: blob.type.split(';')[0],
+      dati: fs.Bytes.fromUint8Array(new Uint8Array(await blob.arrayBuffer())),
+    });
   }
   await fs.setDoc(fs.doc(fdb, 'walks', entry.walkId, 'entries', entry.id), entry);
 }
@@ -130,14 +133,26 @@ export function ascoltaNote(walkId, cb) {
   return ascolta('notes', walkId, cb);
 }
 
-const urlLocali = new Map();
-function conUrl(item) {
-  const { blob, ...e } = item;
-  if (blob && !e.mediaUrl) {
-    if (!urlLocali.has(e.id)) urlLocali.set(e.id, URL.createObjectURL(blob));
-    e.mediaUrl = urlLocali.get(e.id);
+// Indirizzo (blob:) della foto o del suono di un contributo; null se non c'è.
+const urlMedia = new Map();
+export function caricaMedia(entry) {
+  if (!entry.mediaType) return Promise.resolve(null);
+  if (!urlMedia.has(entry.id)) {
+    const p = (async () => {
+      let blob;
+      if (DEMO) {
+        blob = (await idb('entries', 'readonly', (o) => o.get(entry.id)))?.blob;
+      } else {
+        const { fs, db: fdb } = await fb();
+        const d = (await fs.getDoc(fs.doc(fdb, 'walks', entry.walkId, 'media', entry.id))).data();
+        if (d) blob = new Blob([d.dati.toUint8Array()], { type: d.tipo });
+      }
+      return blob ? URL.createObjectURL(blob) : null;
+    })();
+    p.catch(() => urlMedia.delete(entry.id));
+    urlMedia.set(entry.id, p);
   }
-  return e;
+  return urlMedia.get(entry.id);
 }
 
 function ascolta(raccolta, walkId, cb) {
@@ -145,7 +160,7 @@ function ascolta(raccolta, walkId, cb) {
   if (DEMO) {
     const leggi = async () => {
       const tutti = await idbAll(raccolta);
-      cb(ordina(tutti.filter((e) => e.walkId === walkId).map(conUrl)));
+      cb(ordina(tutti.filter((e) => e.walkId === walkId).map(({ blob, ...e }) => e)));
     };
     ascoltatori.add(leggi);
     leggi();

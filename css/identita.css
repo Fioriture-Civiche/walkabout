@@ -1,0 +1,28 @@
+/* Identità visiva di Fioriture Civiche.
+   Stessi colori, carattere e marchio del questionario
+   (github.com/Fioriture-Civiche/questionario). Per cambiarla si tocca solo questo file. */
+
+@font-face { font-family: Poppins; font-weight: 400; font-display: swap; src: url(../vendor/poppins/poppins-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: Poppins; font-weight: 500; font-display: swap; src: url(../vendor/poppins/poppins-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: Poppins; font-weight: 600; font-display: swap; src: url(../vendor/poppins/poppins-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: Poppins; font-weight: 700; font-display: swap; src: url(../vendor/poppins/poppins-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: Poppins; font-weight: 800; font-display: swap; src: url(../vendor/poppins/poppins-latin-800-normal.woff2) format('woff2'); }
+
+:root {
+  --fc-rosso: #E63B4B;
+  --fc-rosso-tenue: #F7C9CE;
+  --fc-blu: #2F3E9E;
+  --fc-blu-tenue: #DCE1F6;
+  --fc-crema: #F3EFE8;
+  --fc-carta: #FFFFFF;
+  --fc-inchiostro: #1F2340;
+  --fc-tenue: #6B7085;
+  --fc-linea: #E4E1DA;
+  --fc-verde: #2E8B57;
+  --fc-carattere: Poppins, system-ui, sans-serif;
+}
+
+/* Marchio: <div class="marchio"><span>fioriture</span><br><span>civiche</span></div> */
+.marchio { font-family: var(--fc-carattere); font-weight: 800; line-height: .9; font-size: 22px; letter-spacing: -.5px; }
+.marchio span:first-child { color: var(--fc-rosso); }
+.marchio span:last-child { color: var(--fc-blu); }

@@ -3,6 +3,5 @@
     "public": ".",
     "ignore": ["firebase.json", "*.rules", "README.md", "**/.*", "**/node_modules/**"]
   },
-  "firestore": { "rules": "firestore.rules" },
-  "storage": { "rules": "storage.rules" }
+  "firestore": { "rules": "firestore.rules" }
 }

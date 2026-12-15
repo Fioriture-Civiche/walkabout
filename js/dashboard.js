@@ -1,14 +1,14 @@
 // Dashboard per la restituzione: si aggiorna da sola a ogni nuovo contributo.
 
 import { walkCorrente, DOMANDE, COLORI, CONSEGNE } from './config.js';
-import { ascoltaContributi, ascoltaNote, salvaNota, nuovoId, DEMO } from './store.js';
+import { ascoltaContributi, ascoltaNote, salvaNota, caricaMedia, nuovoId, DEMO } from './store.js';
 
 /* global L */
 
 const walk = walkCorrente();
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const TINTE = { verde: '#2e9e5b', giallo: '#f2b705', rosso: '#d9433b' };
+const TINTE = { verde: '#2E8B57', giallo: '#f2b705', rosso: '#E63B4B' };
 
 let contributi = [];
 let filtro = 'tutte';
@@ -71,11 +71,19 @@ function disegnaMappa() {
       fillColor: TINTE[e.feel] || '#888',
       fillOpacity: 0.9,
     })
-      .bindPopup(
-        `<b>${esc(e.stopName)}</b><br>${esc(DOMANDE.feel.opzioni[e.feel]?.etichetta)} · ${esc(DOMANDE.change.opzioni[e.change]?.etichetta)}` +
-          (e.text ? `<br><i>“${esc(e.text)}”</i>` : '') +
-          (e.mediaType === 'photo' && e.mediaUrl ? `<br><img src="${esc(e.mediaUrl)}" style="width:180px;border-radius:6px;margin-top:6px">` : ''),
-      )
+      .bindPopup(() => {
+        const el = document.createElement('div');
+        el.innerHTML =
+          `<b>${esc(e.stopName)}</b><br>${esc(DOMANDE.feel.opzioni[e.feel]?.etichetta)} · ${esc(DOMANDE.change.opzioni[e.change]?.etichetta)}` +
+          (e.text ? `<br><i>“${esc(e.text)}”</i>` : '');
+        if (e.mediaType === 'photo') {
+          const img = document.createElement('img');
+          img.style.cssText = 'display:block;width:180px;height:135px;object-fit:cover;border-radius:6px;margin-top:6px';
+          el.append(img);
+          caricaMedia(e).then((u) => u && (img.src = u));
+        }
+        return el;
+      })
       .addTo(strato);
   }
   if (punti.length && !inquadrata) {
@@ -134,7 +142,7 @@ function disegnaFiltri(elenco) {
 const schede = new Map();
 function disegnaGalleria() {
   const g = $('galleria');
-  const visibili = contributi.filter((e) => (e.mediaUrl || e.text) && (filtro === 'tutte' || chiaveLuogo(e) === filtro));
+  const visibili = contributi.filter((e) => (e.mediaType || e.text) && (filtro === 'tutte' || chiaveLuogo(e) === filtro));
   const ids = new Set(visibili.map((e) => e.id));
   for (const [id, el] of schede) {
     if (!ids.has(id)) {
@@ -148,10 +156,10 @@ function disegnaGalleria() {
     const el = document.createElement('article');
     el.className = 'scheda';
     const media =
-      e.mediaType === 'photo' && e.mediaUrl
-        ? `<img src="${esc(e.mediaUrl)}" alt="Foto: ${esc(e.stopName)}" loading="lazy">`
-        : e.mediaType === 'audio' && e.mediaUrl
-          ? `<div class="suono"><audio controls preload="none" src="${esc(e.mediaUrl)}"></audio></div>`
+      e.mediaType === 'photo'
+        ? `<img alt="Foto: ${esc(e.stopName)}">`
+        : e.mediaType === 'audio'
+          ? '<div class="suono"><audio controls preload="none"></audio></div>'
           : '';
     el.innerHTML = `
       ${media}
@@ -160,8 +168,10 @@ function disegnaGalleria() {
         ${e.text ? `<p class="testo">“${esc(e.text)}”</p>` : ''}
         <div class="meta">${ora(e.createdAt)}${e.prompt && CONSEGNE[e.prompt] ? ` · ${esc(CONSEGNE[e.prompt])}` : ''}</div>
       </div>`;
-    el.querySelector('img')?.addEventListener('click', () => {
-      $('zoom').querySelector('img').src = e.mediaUrl;
+    const m = el.querySelector('img, audio');
+    if (m) caricaMedia(e).then((u) => u && (m.src = u));
+    el.querySelector('img')?.addEventListener('click', (ev) => {
+      $('zoom').querySelector('img').src = ev.target.src;
       $('zoom').showModal();
     });
     g.prepend(el); // i più recenti in alto
@@ -212,10 +222,10 @@ if (params.has('note')) {
 // ---------- esportazione ----------
 
 $('csv').onclick = () => {
-  const colonne = ['createdAt', 'stopName', 'feel', 'change', 'prompt', 'mediaType', 'mediaUrl', 'text', 'lat', 'lng', 'acc', 'deviceId', 'id'];
+  const colonne = ['createdAt', 'stopName', 'feel', 'change', 'prompt', 'mediaType', 'text', 'lat', 'lng', 'acc', 'deviceId', 'id'];
   const cella = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const righe = contributi.map((e) =>
-    colonne.map((c) => cella(c === 'createdAt' ? new Date(e.createdAt).toISOString() : c === 'mediaUrl' && String(e[c]).startsWith('blob:') ? '' : e[c])).join(','),
+    colonne.map((c) => cella(c === 'createdAt' ? new Date(e.createdAt).toISOString() : e[c])).join(','),
   );
   const blob = new Blob(['﻿' + [colonne.join(','), ...righe].join('\r\n')], { type: 'text/csv' });
   const a = document.createElement('a');

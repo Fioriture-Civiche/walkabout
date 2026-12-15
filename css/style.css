@@ -1,14 +1,16 @@
 :root {
-  --verde: #2e9e5b;
+  /* Semaforo delle risposte */
+  --verde: var(--fc-verde);
   --giallo: #f2b705;
-  --rosso: #d9433b;
-  --inchiostro: #1d2433;
-  --tenue: #5d6678;
-  --carta: #fbf8f3;
-  --bianco: #fff;
-  --bordo: #e4ded3;
-  --accento: #5b3fd6;
-  --raggio: 18px;
+  --rosso: var(--fc-rosso);
+  --inchiostro: var(--fc-inchiostro);
+  --tenue: var(--fc-tenue);
+  --carta: var(--fc-crema);
+  --bianco: var(--fc-carta);
+  --bordo: var(--fc-linea);
+  /* Il blu guida l'interfaccia: il rosso qui vuol dire "non mi piace". */
+  --accento: var(--fc-blu);
+  --raggio: 14px;
 }
 
 * { box-sizing: border-box; }
@@ -17,7 +19,7 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--fc-carattere);
   color: var(--inchiostro);
   background: var(--carta);
   line-height: 1.4;
@@ -47,7 +49,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--tenue);
   min-height: 40px;
 }
-.testata strong { color: var(--inchiostro); }
+.testata strong { color: var(--inchiostro); font-weight: 600; }
+.testata .marchio { font-size: 18px; }
 
 .indietro {
   border: 0;
@@ -61,10 +64,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .passi span { flex: 1; height: 6px; border-radius: 3px; background: var(--bordo); }
 .passi span.fatto { background: var(--accento); }
 
-.schermata { flex: 1; display: flex; flex-direction: column; gap: 14px; }
-.schermata h1 { font-size: 30px; letter-spacing: -0.02em; }
+.schermata { flex: 1; display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.passi + .schermata { margin-top: 0; }
+input[type=radio] { accent-color: var(--accento); width: 20px; height: 20px; flex: none; }
+.schermata h1 { font-size: 27px; font-weight: 800; letter-spacing: -.5px; color: var(--accento); }
 .schermata p { margin: 0; color: var(--tenue); font-size: 17px; }
-.luogo-corrente { font-size: 14px; font-weight: 600; color: var(--accento); text-transform: uppercase; letter-spacing: .04em; }
+.luogo-corrente { font-size: 13px; font-weight: 700; color: var(--accento); background: var(--fc-blu-tenue); align-self: flex-start; padding: 3px 9px; border-radius: 6px; text-transform: uppercase; letter-spacing: .04em; }
 
 .elenco { display: flex; flex-direction: column; gap: 10px; }
 
@@ -160,14 +165,14 @@ audio { width: 100%; }
 
 .dash { max-width: 1280px; margin: 0 auto; padding: 22px 22px 60px; }
 .dash header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.dash header h1 { font-size: clamp(26px, 4vw, 40px); letter-spacing: -0.02em; }
+.dash header h1 { font-size: clamp(26px, 4vw, 38px); font-weight: 800; letter-spacing: -.5px; color: var(--fc-rosso); text-transform: uppercase; margin-top: 14px; }
 .dash header p { margin: 4px 0 0; color: var(--tenue); }
 .numeri { display: flex; gap: 22px; }
 .numeri div { text-align: right; }
 .numeri b { display: block; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
 .numeri span { font-size: 13px; color: var(--tenue); }
 
-.dash h2 { font-size: 20px; margin: 30px 0 12px; }
+.dash h2 { font-size: 20px; font-weight: 700; color: var(--accento); margin: 30px 0 12px; }
 .pannello { background: var(--bianco); border: 1px solid var(--bordo); border-radius: var(--raggio); padding: 18px; }
 
 #mappa { height: 420px; border-radius: var(--raggio); border: 1px solid var(--bordo); z-index: 0; }
