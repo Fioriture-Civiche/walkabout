@@ -6,6 +6,8 @@ Micro app per i walkabout con le ragazze e i ragazzi adolescenti (Quartiere 1 e 
 - `dashboard.html?w=CODICE` – la dashboard in tempo reale per la restituzione: mappa, colori per tappa, foto, suoni e parole, esportazione CSV.
 - `dashboard.html?w=CODICE&note=1` – la stessa dashboard con gli appunti dei facilitatori.
 
+Sito pubblicato con GitHub Pages: `https://fioriture-civiche.github.io/walkabout/` (strumento) e `https://fioriture-civiche.github.io/walkabout/dashboard.html` (dashboard), seguiti da `?w=CODICE`.
+
 I codici dei walkabout (`q1`, `q4`, `prova`) e le tappe si definiscono in `js/config.js`.
 
 ## Dati raccolti
