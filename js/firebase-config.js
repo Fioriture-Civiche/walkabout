@@ -6,10 +6,10 @@
 // nel browser del dispositivo e la dashboard vede solo quelli.
 
 export const firebaseConfig = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  appId: '',
+  apiKey: 'AIzaSyDANDI6jnMLG1mh3Pbob463EGXSfQcwEh8',
+  authDomain: 'walkabout-fioriture.firebaseapp.com',
+  projectId: 'walkabout-fioriture',
+  appId: '1:1080448327536:web:f5f09337bf2bdc53d7b9b5',
 };
 
 export const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/11.0.2';
