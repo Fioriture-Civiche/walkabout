@@ -43,9 +43,11 @@ service cloud.firestore {
       allow delete: if gestore();
       allow list, update: if false;
     }
+    // Appunti dei facilitatori: solo i gestori li leggono e li scrivono.
     match /walks/{walkId}/notes/{noteId} {
-      allow read: if true;
-      allow create: if request.resource.data.walkId == walkId
+      allow read: if gestore();
+      allow create: if gestore()
+        && request.resource.data.walkId == walkId
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 4000;
       allow delete: if gestore();

@@ -1,4 +1,4 @@
-// Strumento per ragazze e ragazzi: una tappa alla volta, cinque passi.
+// Il walkabout sul telefono di ragazze e ragazzi: una tappa alla volta, cinque passi.
 
 import { codiceWalk, DOMANDE, CONSEGNE, COLORI, AUDIO_MAX_SEC } from './config.js';
 import { salvaContributo, sincronizza, inAttesa, nuovoId, caricaWalk, DEMO, MAX_MEDIA } from './store.js';

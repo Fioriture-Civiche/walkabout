@@ -1,7 +1,8 @@
 // Dashboard per la restituzione: si aggiorna da sola a ogni nuovo contributo.
 
 import { codiceWalk, DOMANDE, COLORI, CONSEGNE, CENTRO_MAPPA } from './config.js';
-import { ascoltaContributi, ascoltaNote, salvaNota, caricaMedia, caricaWalk, nuovoId, DEMO } from './store.js';
+import { ascoltaContributi, ascoltaNote, salvaNota, caricaMedia, caricaWalk, suUtente, nuovoId, DEMO } from './store.js';
+import { scaricaCsv } from './csv.js';
 
 /* global L */
 
@@ -22,10 +23,8 @@ let filtro = 'tutte';
 $('titolo').textContent = walk.titolo;
 $('sottotitolo').textContent = `${walk.luogo} · Fioriture Civiche`;
 $('demo').hidden = !DEMO;
-$('vai-strumento').href = `index.html?w=${encodeURIComponent(walk.id)}`;
+$('vai-walk').href = `index.html?w=${encodeURIComponent(walk.id)}`;
 $('vai-note').href = `dashboard.html?w=${encodeURIComponent(walk.id)}&note=1#sez-note`;
-$('sez-note').hidden = !params.has('note');
-$('vai-note').hidden = params.has('note');
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -207,7 +206,9 @@ ascoltaContributi(walk.id, (lista) => {
 
 // ---------- appunti dei facilitatori ----------
 
-if (params.has('note')) {
+// Appunti e scarico dei dati sono solo per chi è entrato nell'area facilitatori
+// (su questo dispositivo): per gli altri non si carica nemmeno l'accesso.
+function avviaNote() {
   $('nota-tappa').innerHTML =
     '<option value="">Tutto il percorso</option>' + walk.tappe.map((t) => `<option>${esc(t.nome)}</option>`).join('') + '<option>Restituzione</option>';
   $('nota-form').onsubmit = async (ev) => {
@@ -225,18 +226,17 @@ if (params.has('note')) {
   });
 }
 
-// ---------- esportazione ----------
+let riservatoAvviato = false;
+if (DEMO || localStorage.getItem('walkabout.gestore')) {
+  suUtente((u) => {
+    $('csv').hidden = !u;
+    $('vai-note').hidden = !u || params.has('note');
+    $('sez-note').hidden = !u || !params.has('note');
+    if (u && params.has('note') && !riservatoAvviato) {
+      riservatoAvviato = true;
+      avviaNote();
+    }
+  });
+}
 
-$('csv').onclick = () => {
-  const colonne = ['createdAt', 'stopName', 'feel', 'change', 'prompt', 'mediaType', 'text', 'lat', 'lng', 'acc', 'deviceId', 'id'];
-  const cella = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const righe = contributi.map((e) =>
-    colonne.map((c) => cella(c === 'createdAt' ? new Date(e.createdAt).toISOString() : e[c])).join(','),
-  );
-  const blob = new Blob(['﻿' + [colonne.join(','), ...righe].join('\r\n')], { type: 'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `walkabout-${walk.id}.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-};
+$('csv').onclick = () => scaricaCsv(walk.id, contributi);

@@ -6,12 +6,12 @@ Tre pagine, due tipi di persone:
 
 **Chi partecipa** (ragazze e ragazzi) riceve un link o un QR:
 
-- `index.html?w=CODICE` – lo strumento sul telefono: tappa → come ti fa sentire → cambieresti qualcosa → foto o suono → parola libera.
-- `dashboard.html?w=CODICE` – la dashboard in tempo reale per la restituzione: mappa, colori per tappa, foto, suoni e parole, esportazione CSV. Con `&note=1` compaiono gli appunti dei facilitatori.
+- `index.html?w=CODICE` – il walkabout sul telefono: tappa → come ti fa sentire → cambieresti qualcosa → foto o suono → parola libera.
+- `dashboard.html?w=CODICE` – la dashboard in tempo reale per la restituzione: mappa, colori per tappa, foto, suoni e parole.
 
 **Chi organizza** entra con l'account Google in:
 
-- `gestione.html` – creare un walkabout (ognuno ha il suo codice e quindi il suo link), aggiungere, togliere e riordinare le tappe, copiare link e QR, cancellare singoli contributi o tutto.
+- `gestione.html` – creare un walkabout (ognuno ha il suo codice e quindi il suo link), aggiungere, togliere e riordinare le tappe, posizionarle sulla mappa, copiare link e QR, scaricare i dati in CSV, cancellare singoli contributi o tutto. Chi è entrato nella gestione vede nella dashboard anche gli appunti dei facilitatori e lo scarico dei dati.
 
 Sito pubblicato con GitHub Pages: `https://fioriture-civiche.github.io/walkabout/`.
 
@@ -48,4 +48,4 @@ poi aprire `http://localhost:8000/index.html?w=prova`. Fotocamera, microfono e p
 
 ## Attenzione
 
-Con le regole incluse, chi conosce il link di un walkabout può leggere e aggiungere contributi; solo chi gestisce può cancellarli. Trattandosi di foto e voci di minorenni, prima dell'uso vanno definiti informativa, consensi dei genitori e tempi di conservazione.
+Con le regole incluse, chi conosce il link di un walkabout può leggere e aggiungere contributi; solo chi gestisce può cancellarli e può leggere o scrivere gli appunti dei facilitatori. Lo scarico in CSV è riservato a chi gestisce, ma i contributi restano leggibili da chi ha il link (sono quelli che la dashboard mostra). Trattandosi di foto e voci di minorenni, prima dell'uso vanno definiti informativa, consensi dei genitori e tempi di conservazione.

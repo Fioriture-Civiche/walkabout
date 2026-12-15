@@ -1,13 +1,14 @@
 // Pagina di gestione: creare i walkabout, modificare le tappe, cancellare contributi.
 // Vi accede solo chi è autorizzato (vedi firestore.rules).
 
-import { DOMANDE } from './config.js';
+import { DOMANDE, CENTRO_MAPPA } from './config.js';
+import { scaricaCsv } from './csv.js';
 import {
   DEMO, suUtente, accedi, esci, elencaWalks, salvaWalk, eliminaWalk, eliminaContributo, eliminaNota,
   ascoltaContributi, ascoltaNote, caricaMedia, nuovoId,
 } from './store.js';
 
-/* global qrcode */
+/* global qrcode, L */
 
 const $ = (id) => document.getElementById(id);
 const vista = $('vista');
@@ -29,7 +30,10 @@ function errore(e) {
 
 // ---------- accesso ----------
 
-$('esci').onclick = () => esci();
+$('esci').onclick = () => {
+  localStorage.removeItem('walkabout.gestore');
+  esci();
+};
 
 suUtente((u) => {
   pulisci();
@@ -58,10 +62,12 @@ async function elenco() {
     walks = await elencaWalks();
   } catch (e) {
     console.error(e);
+    localStorage.removeItem('walkabout.gestore');
     vista.innerHTML = `<div class="pannello"><h2 style="margin-top:0">Account non autorizzato</h2>
       <p>L'account con cui sei entrato non può gestire i walkabout. Esci e rientra con quello giusto, oppure chiedi di essere aggiunto.</p></div>`;
     return;
   }
+  localStorage.setItem('walkabout.gestore', '1'); // fa comparire appunti e scarico dati nella dashboard
   vista.innerHTML = `
     ${DEMO ? '<div class="avviso">Modalità demo: quello che fai qui resta solo su questo dispositivo.</div>' : ''}
     <div class="tappe" style="margin-top:14px">
@@ -107,6 +113,8 @@ function scheda(walk, tutti) {
         <p class="nota-campo">Chi partecipa può sempre aggiungere “un altro posto” lungo il percorso. La consegna è la frase che compare al momento della foto o del suono: se la lasci vuota si usano le due standard.</p>
         <div id="tappe"></div>
         <button type="button" class="filtro" id="aggiungi">＋ Aggiungi tappa</button>
+        <p class="nota-campo" id="aiuto-mappa" style="margin-top:14px"></p>
+        <div id="mappa-tappe"></div>
       </div>
       <div class="riga-azioni"><button class="primario" style="max-width:260px">${nuovo ? 'Crea walkabout' : 'Salva modifiche'}</button><span id="esito"></span></div>
     </form>
@@ -122,6 +130,7 @@ function scheda(walk, tutti) {
       <div class="pannello">
         <div id="contributi"></div>
         <div class="riga-azioni" style="margin-top:14px">
+          <button class="filtro" id="csv">Scarica i dati (CSV)</button>
           <button class="pericolo" id="svuota">Elimina tutti i contributi</button>
           ${diProva ? '' : '<button class="pericolo" id="elimina-walk">Elimina il walkabout</button>'}
         </div>
@@ -133,6 +142,47 @@ function scheda(walk, tutti) {
 
   $('torna').onclick = elenco;
 
+  // --- mappa delle tappe: si sceglie una tappa con 📍 e poi si tocca la mappa
+  let attiva = null; // id della tappa che si sta posizionando
+  const messe = (walk?.tappe || []).filter((t) => t.lat != null);
+  const mappa = L.map('mappa-tappe').setView(messe.length ? [messe[0].lat, messe[0].lng] : walk?.centro || CENTRO_MAPPA, messe.length ? 16 : 14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }).addTo(mappa);
+  const segnaposti = L.layerGroup().addTo(mappa);
+  if (messe.length > 1) mappa.fitBounds(L.latLngBounds(messe.map((t) => [t.lat, t.lng])).pad(0.3), { maxZoom: 17 });
+  mappa.on('click', (ev) => {
+    const t = tappe.find((x) => x.id === attiva);
+    if (!t) return;
+    t.lat = ev.latlng.lat;
+    t.lng = ev.latlng.lng;
+    attiva = null;
+    disegnaTappe();
+  });
+  const disegnaMappa = () => {
+    segnaposti.clearLayers();
+    tappe.forEach((t, i) => {
+      if (t.lat == null) return;
+      L.marker([t.lat, t.lng], {
+        draggable: true,
+        title: t.nome,
+        icon: L.divIcon({ className: '', html: `<div class="spillo"><span>${i + 1}</span></div>`, iconSize: [28, 28], iconAnchor: [14, 28] }),
+      })
+        .on('dragend', (ev) => {
+          const p = ev.target.getLatLng();
+          t.lat = p.lat;
+          t.lng = p.lng;
+        })
+        .addTo(segnaposti);
+    });
+    const t = tappe.find((x) => x.id === attiva);
+    $('mappa-tappe').classList.toggle('scegli', !!t);
+    $('aiuto-mappa').innerHTML = t
+      ? `<b>Tocca la mappa nel punto in cui si trova “${esc(t.nome || 'la tappa')}”.</b>`
+      : 'Per mettere una tappa sulla mappa premi 📍 nella sua riga e poi tocca il punto; i segnaposti si possono anche trascinare. Ricorda di salvare.';
+  };
+
   // --- tappe
   const disegnaTappe = () => {
     $('tappe').innerHTML = tappe
@@ -143,6 +193,7 @@ function scheda(walk, tutti) {
         <input class="campo" data-i="${i}" data-k="nome" required maxlength="60" placeholder="Nome della tappa" value="${esc(t.nome)}">
         <input class="campo" data-i="${i}" data-k="consegna" maxlength="140" placeholder="Consegna (facoltativa)" value="${esc(t.consegna || '')}">
         <span class="mosse">
+          <button type="button" class="pos ${t.lat != null ? 'messa' : ''} ${attiva === t.id ? 'attiva' : ''}" data-pos="${i}" title="${t.lat != null ? 'Sposta sulla mappa' : 'Posiziona sulla mappa'}" aria-label="Posiziona sulla mappa">📍</button>
           <button type="button" data-su="${i}" ${i === 0 ? 'disabled' : ''} title="Sposta su" aria-label="Sposta su">↑</button>
           <button type="button" data-giu="${i}" ${i === tappe.length - 1 ? 'disabled' : ''} title="Sposta giù" aria-label="Sposta giù">↓</button>
           <button type="button" data-via="${i}" title="Togli la tappa" aria-label="Togli la tappa">✕</button>
@@ -155,6 +206,15 @@ function scheda(walk, tutti) {
       [tappe[i], tappe[i + d]] = [tappe[i + d], tappe[i]];
       disegnaTappe();
     };
+    $('tappe').querySelectorAll('[data-pos]').forEach((b) => {
+      b.onclick = () => {
+        const t = tappe[+b.dataset.pos];
+        attiva = attiva === t.id ? null : t.id;
+        disegnaTappe();
+        if (attiva) $('mappa-tappe').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      };
+    });
+    disegnaMappa();
     $('tappe').querySelectorAll('[data-su]').forEach((b) => (b.onclick = () => sposta(+b.dataset.su, -1)));
     $('tappe').querySelectorAll('[data-giu]').forEach((b) => (b.onclick = () => sposta(+b.dataset.giu, 1)));
     $('tappe').querySelectorAll('[data-via]').forEach((b) => {
@@ -181,8 +241,11 @@ function scheda(walk, tutti) {
       alert('Esiste già un walkabout con questo codice: scegline un altro.');
       return;
     }
+    const conPunto = tappe.filter((t) => t.lat != null);
     const dati = {
       ...(walk || {}),
+      // centro della mappa nella dashboard: la media delle tappe posizionate
+      centro: conPunto.length ? [conPunto.reduce((s, t) => s + t.lat, 0) / conPunto.length, conPunto.reduce((s, t) => s + t.lng, 0) / conPunto.length] : null,
       id,
       titolo: $('f-titolo').value.trim(),
       luogo: $('f-luogo').value.trim(),
@@ -209,7 +272,7 @@ function scheda(walk, tutti) {
   // --- link e QR
   const q = `?w=${encodeURIComponent(walk.id)}`;
   const links = [
-    ['Strumento per ragazze e ragazzi', `${base}${q}`],
+    ['Walkabout per ragazze e ragazzi', `${base}${q}`],
     ['Dashboard per la restituzione', `${base}dashboard.html${q}`],
     ['Dashboard con appunti dei facilitatori', `${base}dashboard.html${q}&note=1`],
   ];
@@ -226,13 +289,14 @@ function scheda(walk, tutti) {
   const qr = qrcode(0, 'M');
   qr.addData(links[0][1]);
   qr.make();
-  $('qr').innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true }) + '<small>QR dello strumento: da proiettare o stampare</small>';
+  $('qr').innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true }) + '<small>QR del walkabout: da proiettare o stampare</small>';
 
   // --- contributi
   const pallino = (c, d) => `<i class="pallino ${esc(c)}" title="${esc(DOMANDE[d].opzioni[c]?.etichetta)}"></i>`;
   const disegnaContributi = () => {
     $('quanti').textContent = `(${contributi.length})`;
     $('svuota').disabled = !contributi.length;
+    $('csv').disabled = !contributi.length;
     $('contributi').innerHTML = contributi.length
       ? `<div class="tabella">${[...contributi]
           .reverse()
@@ -281,6 +345,8 @@ function scheda(walk, tutti) {
       });
     }),
   );
+
+  $('csv').onclick = () => scaricaCsv(walk.id, contributi);
 
   const svuota = async () => {
     for (const e of [...contributi]) await eliminaContributo(e);

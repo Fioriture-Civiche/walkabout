@@ -279,3 +279,11 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 96vh; border-radi
   .riga-tappa .campo[data-k=consegna], .mosse { grid-column: 2; }
   .riga-contributo { grid-template-columns: 1fr auto; }
 }
+
+#mappa-tappe { height: 380px; border-radius: 10px; border: 1.5px solid var(--bordo); z-index: 0; }
+#mappa-tappe.scegli { border-color: var(--rosso); box-shadow: 0 0 0 3px var(--fc-rosso-tenue); cursor: crosshair; }
+#mappa-tappe.scegli .leaflet-grab { cursor: crosshair; }
+.mosse .pos.messa { background: var(--fc-blu-tenue); border-color: var(--accento); }
+.mosse .pos.attiva { background: var(--fc-rosso-tenue); border-color: var(--rosso); }
+.spillo { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; background: var(--rosso); transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); display: grid; place-items: center; }
+.spillo span { transform: rotate(45deg); color: #fff; font-weight: 700; font-size: 12px; }
