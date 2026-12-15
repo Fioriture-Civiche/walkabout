@@ -1,0 +1,390 @@
+// Strumento per ragazze e ragazzi: una tappa alla volta, cinque passi.
+
+import { walkCorrente, DOMANDE, CONSEGNE, COLORI, AUDIO_MAX_SEC } from './config.js';
+import { salvaContributo, sincronizza, inAttesa, nuovoId, DEMO } from './store.js';
+
+const walk = walkCorrente();
+const $ = (id) => document.getElementById(id);
+const schermata = $('schermata');
+const FACCE = { verde: '😊', giallo: '😐', rosso: '🙁' };
+const PASSI = ['luogo', 'feel', 'change', 'media', 'testo'];
+
+// Identificativo casuale del telefono: serve solo a contare i partecipanti.
+const chiaveDisp = 'walkabout.dispositivo';
+let dispositivo = localStorage.getItem(chiaveDisp);
+if (!dispositivo) {
+  dispositivo = nuovoId();
+  localStorage.setItem(chiaveDisp, dispositivo);
+}
+
+const chiaveFatte = `walkabout.fatte.${walk.id}`;
+const fatte = new Set(JSON.parse(localStorage.getItem(chiaveFatte) || '[]'));
+
+let bozza = null; // il contributo in corso
+let posizione = null; // ultima posizione nota
+let pulizia = null; // da chiamare quando si lascia una schermata (es. fermare il microfono)
+
+$('titolo-walk').innerHTML = `<strong>${esc(walk.titolo)}</strong>`;
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function mostra(html, passo) {
+  pulizia?.();
+  pulizia = null;
+  schermata.innerHTML = html;
+  const i = PASSI.indexOf(passo);
+  $('passi').hidden = i < 0;
+  $('indietro').hidden = i < 0;
+  if (i >= 0) {
+    $('passi').innerHTML = PASSI.map((_, n) => `<span class="${n <= i ? 'fatto' : ''}"></span>`).join('');
+    $('indietro').onclick = () => (i === 0 ? home() : VAI[PASSI[i - 1]]());
+  }
+  window.scrollTo(0, 0);
+}
+
+async function aggiornaStato() {
+  const n = await inAttesa();
+  $('stato-invio').textContent = n ? `⏳ ${n} da inviare` : '';
+}
+
+// ---------- posizione ----------
+
+function chiediPosizione() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      posizione = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
+      const el = $('pos');
+      if (el) el.textContent = '📍 Posizione rilevata';
+    },
+    () => {
+      const el = $('pos');
+      if (el) el.textContent = '📍 Posizione non disponibile: va bene lo stesso';
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+  );
+}
+
+// ---------- schermate ----------
+
+function home() {
+  bozza = null;
+  const voci = walk.tappe
+    .map(
+      (t, i) => `
+      <button class="scelta ${fatte.has(t.id) ? 'fatta' : ''}" data-tappa="${esc(t.id)}">
+        <span class="numero">${fatte.has(t.id) ? '✓' : i + 1}</span>
+        <span>${esc(t.nome)}${fatte.has(t.id) ? '<small>Già raccontata: puoi aggiungere altro</small>' : ''}</span>
+      </button>`,
+    )
+    .join('');
+  mostra(`
+    <h1>Dove sei?</h1>
+    <p>Scegli la tappa in cui ti trovi.</p>
+    ${DEMO ? '<div class="avviso">Modalità demo: i dati restano solo su questo dispositivo.</div>' : ''}
+    <div class="elenco">
+      ${voci}
+      <button class="scelta" data-tappa="">
+        <span class="numero">＋</span>
+        <span>Un altro posto<small>Una tappa aggiunta lungo il percorso</small></span>
+      </button>
+    </div>
+    <div class="fondo">
+      <a class="link" href="dashboard.html?w=${encodeURIComponent(walk.id)}">Guarda cosa abbiamo raccolto →</a>
+    </div>`);
+  schermata.querySelectorAll('[data-tappa]').forEach((b) => {
+    b.onclick = () => {
+      const t = walk.tappe.find((x) => x.id === b.dataset.tappa);
+      bozza = {
+        id: nuovoId(),
+        walkId: walk.id,
+        deviceId: dispositivo,
+        stopId: t ? t.id : 'altro',
+        stopName: t ? t.nome : '',
+        consegna: t?.consegna || null,
+      };
+      chiediPosizione();
+      t ? VAI.feel() : VAI.luogo();
+    };
+  });
+  aggiornaStato();
+}
+
+const VAI = {
+  luogo() {
+    mostra(
+      `
+      <h1>Che posto è?</h1>
+      <p>Dagli un nome, come lo chiamate voi.</p>
+      <input class="campo" id="nome" maxlength="60" placeholder="Es. il muretto dietro la scuola" value="${esc(bozza.stopName)}">
+      <div class="posizione" id="pos">📍 Rilevo la posizione…</div>
+      <div class="fondo"><button class="primario" id="avanti">Avanti</button></div>`,
+      'luogo',
+    );
+    const nome = $('nome');
+    const avanti = $('avanti');
+    const controlla = () => (avanti.disabled = !nome.value.trim());
+    nome.oninput = controlla;
+    controlla();
+    avanti.onclick = () => {
+      bozza.stopName = nome.value.trim();
+      VAI.feel();
+    };
+  },
+
+  feel: () => domanda('feel', () => VAI.change()),
+  change: () => domanda('change', () => VAI.media()),
+
+  media() {
+    if (bozza.blob) return anteprima();
+    const consegne = bozza.consegna
+      ? `<p>${esc(bozza.consegna)}</p>`
+      : `<p>Scatta una foto o registra un suono per raccontarci:</p>
+         <div class="elenco">
+           ${Object.entries(CONSEGNE)
+             .map(
+               ([k, v]) => `
+             <label class="scelta" style="font-size:16px;font-weight:500;min-height:0">
+               <input type="radio" name="consegna" value="${k}" ${(bozza.prompt || 'piace') === k ? 'checked' : ''}>
+               <span>${esc(v)}</span>
+             </label>`,
+             )
+             .join('')}
+         </div>`;
+    mostra(
+      `
+      <div class="luogo-corrente">${esc(bozza.stopName)}</div>
+      <h1>Foto o suono?</h1>
+      ${consegne}
+      <div class="due">
+        <button class="scelta mezzo" id="foto"><span class="faccia">📷</span>Foto</button>
+        <button class="scelta mezzo" id="audio"><span class="faccia">🎙️</span>Suono</button>
+      </div>
+      <input type="file" id="file" accept="image/*" capture="environment" hidden>
+      <div id="errore"></div>
+      <div class="fondo"><button class="secondario" id="salta">Salta questo passo</button></div>`,
+      'media',
+    );
+    const leggiConsegna = () => {
+      const r = schermata.querySelector('input[name=consegna]:checked');
+      bozza.prompt = r ? r.value : null;
+    };
+    $('foto').onclick = () => {
+      leggiConsegna();
+      $('file').click();
+    };
+    $('file').onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        bozza.blob = await rimpicciolisci(f);
+        bozza.mediaType = 'photo';
+        anteprima();
+      } catch {
+        $('errore').innerHTML = '<div class="avviso">Non riesco a leggere questa foto. Riprova.</div>';
+      }
+    };
+    $('audio').onclick = () => {
+      leggiConsegna();
+      registra();
+    };
+    $('salta').onclick = () => {
+      leggiConsegna();
+      bozza.blob = null;
+      bozza.mediaType = null;
+      VAI.testo();
+    };
+  },
+
+  testo() {
+    const haMedia = !!bozza.mediaType;
+    mostra(
+      `
+      <div class="luogo-corrente">${esc(bozza.stopName)}</div>
+      <h1>Raccontaci qualcosa in poche parole</h1>
+      <p>${
+        haMedia
+          ? `Perché hai scelto ${bozza.mediaType === 'photo' ? 'questa foto' : 'questo suono'}?`
+          : 'Una parola o una frase su questo posto.'
+      } Se non ti va, puoi lasciare vuoto.</p>
+      <textarea class="campo" id="testo" maxlength="280" placeholder="Scrivi qui…">${esc(bozza.text || '')}</textarea>
+      <div class="fondo"><button class="primario" id="invia">Invia</button></div>`,
+      'testo',
+    );
+    $('testo').oninput = (e) => (bozza.text = e.target.value);
+    $('invia').onclick = invia;
+  },
+};
+
+function domanda(chiave, poi) {
+  const d = DOMANDE[chiave];
+  mostra(
+    `
+    <div class="luogo-corrente">${esc(bozza.stopName)}</div>
+    <h1>${esc(d.titolo)}</h1>
+    <div class="elenco">
+      ${COLORI.map(
+        (c) => `
+        <button class="scelta colore ${c}" data-c="${c}">
+          <span class="faccia" aria-hidden="true">${FACCE[c]}</span>
+          <span>${esc(d.opzioni[c].etichetta)}<small>“${esc(d.opzioni[c].frase)}”</small></span>
+        </button>`,
+      ).join('')}
+    </div>
+    ${chiave === 'feel' ? '<div class="posizione" id="pos"></div>' : ''}`,
+    chiave,
+  );
+  schermata.querySelectorAll('[data-c]').forEach((b) => {
+    b.onclick = () => {
+      bozza[chiave] = b.dataset.c;
+      poi();
+    };
+  });
+}
+
+function anteprima() {
+  const url = URL.createObjectURL(bozza.blob);
+  mostra(
+    `
+    <div class="luogo-corrente">${esc(bozza.stopName)}</div>
+    <h1>${bozza.mediaType === 'photo' ? 'Ecco la tua foto' : 'Ecco il tuo suono'}</h1>
+    ${bozza.mediaType === 'photo' ? `<div class="anteprima"><img src="${url}" alt="La foto scattata"></div>` : `<audio controls src="${url}"></audio>`}
+    <div class="fondo">
+      <button class="primario" id="ok">Va bene, avanti</button>
+      <button class="secondario" id="rifai">Rifai</button>
+    </div>`,
+    'media',
+  );
+  pulizia = () => URL.revokeObjectURL(url);
+  $('ok').onclick = () => VAI.testo();
+  $('rifai').onclick = () => {
+    bozza.blob = null;
+    bozza.mediaType = null;
+    VAI.media();
+  };
+}
+
+// ---------- foto ----------
+
+async function rimpicciolisci(file, lato = 1600) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file));
+  const scala = Math.min(1, lato / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * scala);
+  canvas.height = Math.round(img.height * scala);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  // Ridisegnare la foto toglie anche i metadati (posizione, modello del telefono).
+  return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('toBlob'))), 'image/jpeg', 0.82));
+}
+
+// ---------- audio ----------
+
+async function registra() {
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    $('errore').innerHTML =
+      '<div class="avviso">Non riesco a usare il microfono. Controlla i permessi del browser, oppure scatta una foto.</div>';
+    return;
+  }
+  const tipo = ['audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported(t));
+  const rec = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined);
+  const pezzi = [];
+  let annullato = false;
+  let timer;
+  const inizio = Date.now();
+
+  mostra(
+    `
+    <div class="luogo-corrente">${esc(bozza.stopName)}</div>
+    <h1>Sto registrando…</h1>
+    <div class="registra">
+      <div class="tempo" id="tempo">0:00</div>
+      <div class="barra"><i id="barra"></i></div>
+      <span>Massimo ${AUDIO_MAX_SEC} secondi</span>
+    </div>
+    <div class="fondo"><button class="primario" id="stop">Ferma</button></div>`,
+    'media',
+  );
+
+  const ferma = () => rec.state !== 'inactive' && rec.stop();
+  pulizia = () => {
+    annullato = true;
+    clearInterval(timer);
+    ferma();
+    stream.getTracks().forEach((t) => t.stop());
+  };
+  rec.ondataavailable = (e) => e.data.size && pezzi.push(e.data);
+  rec.onstop = () => {
+    clearInterval(timer);
+    stream.getTracks().forEach((t) => t.stop());
+    if (annullato) return;
+    pulizia = null;
+    bozza.blob = new Blob(pezzi, { type: (rec.mimeType || tipo || 'audio/webm').split(';')[0] });
+    bozza.mediaType = 'audio';
+    anteprima();
+  };
+  timer = setInterval(() => {
+    const s = (Date.now() - inizio) / 1000;
+    $('tempo').textContent = `0:${String(Math.floor(s)).padStart(2, '0')}`;
+    $('barra').style.width = `${Math.min(100, (s / AUDIO_MAX_SEC) * 100)}%`;
+    if (s >= AUDIO_MAX_SEC) ferma();
+  }, 200);
+  $('stop').onclick = ferma;
+  rec.start();
+}
+
+// ---------- invio ----------
+
+async function invia() {
+  $('invia').disabled = true;
+  const { blob, consegna, ...entry } = bozza;
+  Object.assign(entry, {
+    text: (entry.text || '').trim(),
+    mediaType: entry.mediaType || null,
+    prompt: entry.prompt || null,
+    lat: posizione?.lat ?? null,
+    lng: posizione?.lng ?? null,
+    acc: posizione?.acc ?? null,
+    createdAt: Date.now(),
+  });
+  let restano;
+  try {
+    restano = await salvaContributo(entry, blob);
+  } catch (e) {
+    console.error(e);
+    $('invia').disabled = false;
+    alert('Non sono riuscito a salvare. Riprova.');
+    return;
+  }
+  if (entry.stopId !== 'altro') {
+    fatte.add(entry.stopId);
+    localStorage.setItem(chiaveFatte, JSON.stringify([...fatte]));
+  }
+  bozza = null;
+  mostra(`
+    <div class="grande">🎉</div>
+    <h1 class="centro">Fatto, grazie!</h1>
+    <p class="centro">${
+      restano
+        ? 'Salvato sul telefono: lo invio appena torna la rete. Non chiudere questa pagina.'
+        : 'Il tuo contributo è nella mappa di tutti.'
+    }</p>
+    <div class="fondo"><button class="primario" id="prossima">Prossima tappa</button></div>`);
+  $('prossima').onclick = home;
+  aggiornaStato();
+}
+
+// Ritenta l'invio di ciò che è rimasto in attesa.
+setInterval(async () => {
+  if (await inAttesa()) {
+    await sincronizza();
+    aggiornaStato();
+  }
+}, 20000);
+sincronizza().then(aggiornaStato);
+
+home();

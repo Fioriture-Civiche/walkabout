@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Contributi: chiunque abbia il link può leggere e aggiungere,
+    // nessuno può modificare o cancellare dall'app (si fa dalla console).
+    match /walks/{walkId}/entries/{entryId} {
+      allow read: if true;
+      allow create: if request.resource.data.walkId == walkId
+        && request.resource.data.id == entryId
+        && request.resource.data.feel in ['verde', 'giallo', 'rosso']
+        && request.resource.data.change in ['verde', 'giallo', 'rosso']
+        && request.resource.data.stopName is string
+        && request.resource.data.stopName.size() <= 60
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 280;
+      allow update, delete: if false;
+    }
+    match /walks/{walkId}/notes/{noteId} {
+      allow read: if true;
+      allow create: if request.resource.data.walkId == walkId
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 4000;
+      allow update, delete: if false;
+    }
+  }
+}

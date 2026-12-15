@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard walkabout – Fioriture Civiche</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="dash">
+    <header>
+      <div>
+        <h1 id="titolo"></h1>
+        <p id="sottotitolo"></p>
+      </div>
+      <div class="numeri">
+        <div><b id="n-contributi">0</b><span>contributi</span></div>
+        <div><b id="n-partecipanti">0</b><span>partecipanti</span></div>
+        <div><b id="n-luoghi">0</b><span>luoghi</span></div>
+      </div>
+    </header>
+
+    <div id="demo" class="avviso" hidden>Modalità demo: qui vedi solo i contributi registrati da questo stesso dispositivo.</div>
+
+    <div id="mappa"></div>
+    <div class="legenda">
+      <span>Colore = come ci si sente:</span>
+      <span><i class="pallino verde"></i>Sto bene</span>
+      <span><i class="pallino giallo"></i>Mi è indifferente</span>
+      <span><i class="pallino rosso"></i>Non mi piace</span>
+    </div>
+
+    <h2>Tappa per tappa</h2>
+    <div class="tappe" id="tappe"></div>
+
+    <h2>Foto, suoni e parole</h2>
+    <div class="filtri" id="filtri"></div>
+    <div class="galleria" id="galleria"></div>
+
+    <section id="sez-note" hidden>
+      <h2>Appunti dei facilitatori</h2>
+      <div class="pannello">
+        <form class="nota-form" id="nota-form">
+          <select class="campo" id="nota-tappa"></select>
+          <textarea class="campo" id="nota-testo" placeholder="Osservazioni, risposte alle domande guida…" required></textarea>
+          <button>Aggiungi</button>
+        </form>
+        <ul class="note-elenco" id="note"></ul>
+      </div>
+    </section>
+
+    <div class="azioni">
+      <a id="vai-strumento" href="index.html">← Strumento per la camminata</a>
+      <button id="csv">Scarica i dati (CSV)</button>
+      <a id="vai-note" href="#">Appunti dei facilitatori</a>
+    </div>
+  </main>
+
+  <dialog class="zoom" id="zoom"><img alt=""></dialog>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>
