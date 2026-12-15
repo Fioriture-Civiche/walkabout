@@ -232,3 +232,50 @@ dialog.zoom img { display: block; max-width: 96vw; max-height: 96vh; border-radi
   .numeri div { text-align: left; }
   #mappa { height: 320px; }
 }
+
+/* ---------- gestione ---------- */
+
+.gest header h1 { text-transform: none; }
+.utente { font-size: 14px; color: var(--tenue); }
+.scheda-walk { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.scheda-walk:hover { border-color: var(--accento); }
+.scheda-walk.nuovo { border-style: dashed; background: none; }
+.scheda-walk.nuovo h3 { color: var(--accento); }
+.codice { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--fc-blu-tenue); color: var(--accento); padding: 2px 7px; border-radius: 6px; }
+
+.modulo { display: grid; gap: 16px; max-width: 860px; }
+.modulo label, .etichetta-campo { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.modulo .campo { font-size: 16px; padding: 10px 12px; border-radius: 10px; font-weight: 400; }
+.modulo .campo:disabled { background: var(--carta); color: var(--tenue); }
+.modulo small, .nota-campo { font-weight: 400; color: var(--tenue); font-size: 13px; margin: 0 0 8px; }
+
+.riga-tappa { display: grid; grid-template-columns: 34px 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.riga-tappa .numero { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--fc-blu-tenue); color: var(--accento); font-weight: 700; font-size: 14px; }
+.mosse { display: flex; gap: 4px; }
+.mosse button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--bordo); background: var(--bianco); }
+.mosse button:disabled { opacity: .3; cursor: default; }
+
+.riga-azioni { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+#esito { color: var(--verde); font-weight: 600; }
+.pericolo { padding: 10px 16px; border-radius: 999px; border: 1.5px solid var(--rosso); background: var(--bianco); color: var(--rosso); font-weight: 600; font-size: 14px; }
+.pericolo.piccolo { padding: 6px 12px; font-size: 13px; }
+.pericolo:disabled { opacity: .4; cursor: default; }
+
+.link-box { display: flex; flex-wrap: wrap; gap: 22px; align-items: start; }
+#qr { width: 170px; flex: none; text-align: center; }
+#qr svg { width: 100%; height: auto; display: block; }
+#qr small { color: var(--tenue); font-size: 12px; }
+.link-elenco { flex: 1; min-width: 260px; display: grid; gap: 14px; font-size: 14px; }
+.link-riga { display: flex; gap: 10px; align-items: center; margin-top: 3px; }
+.link-riga a { color: var(--accento); overflow-wrap: anywhere; }
+
+.tabella { display: grid; }
+.riga-contributo { display: grid; grid-template-columns: 96px 1fr auto auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--bordo); font-size: 14px; }
+.riga-contributo:first-child { border-top: 0; }
+.quando { color: var(--tenue); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 700px) {
+  .riga-tappa { grid-template-columns: 34px 1fr; }
+  .riga-tappa .campo[data-k=consegna], .mosse { grid-column: 2; }
+  .riga-contributo { grid-template-columns: 1fr auto; }
+}

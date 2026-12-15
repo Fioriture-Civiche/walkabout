@@ -9,6 +9,7 @@
 // (walks/{walk}/media/{id}): per questo devono restare sotto MAX_MEDIA.
 
 import { firebaseConfig, FIREBASE_SDK } from './firebase-config.js';
+import { WALKS } from './config.js';
 
 export const DEMO = !firebaseConfig.apiKey;
 
@@ -20,10 +21,10 @@ export const MAX_MEDIA = 900_000;
 let dbPromise;
 function db() {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open('walkabout', 1);
+    const req = indexedDB.open('walkabout', 2);
     req.onupgradeneeded = () => {
-      for (const s of ['outbox', 'entries', 'notes']) {
-        req.result.createObjectStore(s, { keyPath: 'id' });
+      for (const s of ['outbox', 'entries', 'notes', 'walks']) {
+        if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -190,6 +191,119 @@ export async function salvaNota(nota) {
   }
   const { fs, db: fdb } = await fb();
   await fs.setDoc(fs.doc(fdb, 'walks', nota.walkId, 'notes', nota.id), nota);
+}
+
+
+// ---------- walkabout (titolo e tappe) ----------
+
+/** Il walkabout con questo codice, o null se non esiste. */
+export async function caricaWalk(id) {
+  if (!id) return null;
+  const chiave = `walkabout.walk.${id}`;
+  let w = null;
+  try {
+    if (DEMO) {
+      w = (await idb('walks', 'readonly', (o) => o.get(id))) || null;
+    } else {
+      const { fs, db: fdb } = await fb();
+      const snap = await Promise.race([
+        fs.getDoc(fs.doc(fdb, 'walks', id)),
+        new Promise((_, no) => setTimeout(() => no(new Error('tempo scaduto')), 7000)),
+      ]);
+      w = snap.exists() ? snap.data() : null;
+      // Copia sul telefono: se in strada manca la rete, le tappe ci sono lo stesso.
+      if (w) localStorage.setItem(chiave, JSON.stringify(w));
+      else localStorage.removeItem(chiave);
+    }
+  } catch (e) {
+    console.warn('Walkabout letto dalla copia locale', e);
+    w = JSON.parse(localStorage.getItem(chiave) || 'null');
+  }
+  if (!w && WALKS[id]) w = { id, ...WALKS[id] };
+  return w;
+}
+
+// ---------- gestione (solo facilitatori) ----------
+
+let authPromise;
+function auth() {
+  authPromise ??= (async () => {
+    await fb();
+    const [app, au] = await Promise.all([import(`${FIREBASE_SDK}/firebase-app.js`), import(`${FIREBASE_SDK}/firebase-auth.js`)]);
+    return { au, auth: au.getAuth(app.getApp()) };
+  })();
+  return authPromise;
+}
+
+/** Chiama `cb(utente)` a ogni cambio di accesso (null se nessuno è entrato). */
+export async function suUtente(cb) {
+  if (DEMO) return cb({ email: 'modalità demo' });
+  const { au, auth: a } = await auth();
+  au.onAuthStateChanged(a, (u) => cb(u ? { email: u.email } : null));
+}
+export async function accedi() {
+  const { au, auth: a } = await auth();
+  await au.signInWithPopup(a, new au.GoogleAuthProvider());
+}
+export async function esci() {
+  const { au, auth: a } = await auth();
+  await au.signOut(a);
+}
+
+/** Tutti i walkabout, compreso quello di prova. Fallisce se l'account non è autorizzato. */
+export async function elencaWalks() {
+  let lista;
+  if (DEMO) {
+    lista = await idbAll('walks');
+  } else {
+    const { fs, db: fdb } = await fb();
+    lista = (await fs.getDocs(fs.collection(fdb, 'walks'))).docs.map((d) => d.data());
+  }
+  for (const [id, w] of Object.entries(WALKS)) {
+    if (!lista.some((x) => x.id === id)) lista.push({ id, ...w });
+  }
+  return lista.sort((a, b) => a.titolo.localeCompare(b.titolo, 'it'));
+}
+
+export async function salvaWalk(w) {
+  const dati = { ...w, aggiornato: Date.now() };
+  if (DEMO) {
+    await idbPut('walks', dati);
+    return;
+  }
+  const { fs, db: fdb } = await fb();
+  await fs.setDoc(fs.doc(fdb, 'walks', w.id), dati);
+}
+
+export async function eliminaContributo(entry) {
+  if (DEMO) {
+    await idbDel('entries', entry.id);
+    avvisa();
+    return;
+  }
+  const { fs, db: fdb } = await fb();
+  if (entry.mediaType) await fs.deleteDoc(fs.doc(fdb, 'walks', entry.walkId, 'media', entry.id));
+  await fs.deleteDoc(fs.doc(fdb, 'walks', entry.walkId, 'entries', entry.id));
+}
+
+export async function eliminaNota(nota) {
+  if (DEMO) {
+    await idbDel('notes', nota.id);
+    avvisa();
+    return;
+  }
+  const { fs, db: fdb } = await fb();
+  await fs.deleteDoc(fs.doc(fdb, 'walks', nota.walkId, 'notes', nota.id));
+}
+
+/** Cancella il walkabout (i contributi vanno eliminati prima). */
+export async function eliminaWalk(id) {
+  if (DEMO) {
+    await idbDel('walks', id);
+    return;
+  }
+  const { fs, db: fdb } = await fb();
+  await fs.deleteDoc(fs.doc(fdb, 'walks', id));
 }
 
 if (typeof window !== 'undefined') {

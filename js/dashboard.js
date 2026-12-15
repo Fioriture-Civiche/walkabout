@@ -1,12 +1,18 @@
 // Dashboard per la restituzione: si aggiorna da sola a ogni nuovo contributo.
 
-import { walkCorrente, DOMANDE, COLORI, CONSEGNE } from './config.js';
-import { ascoltaContributi, ascoltaNote, salvaNota, caricaMedia, nuovoId, DEMO } from './store.js';
+import { codiceWalk, DOMANDE, COLORI, CONSEGNE, CENTRO_MAPPA } from './config.js';
+import { ascoltaContributi, ascoltaNote, salvaNota, caricaMedia, caricaWalk, nuovoId, DEMO } from './store.js';
 
 /* global L */
 
-const walk = walkCorrente();
 const $ = (id) => document.getElementById(id);
+
+const walk = await caricaWalk(codiceWalk() || (DEMO ? 'prova' : null));
+if (!walk) {
+  document.querySelector('.dash').innerHTML =
+    '<div class="marchio"><span>fioriture</span><br><span>civiche</span></div><div class="vuoto"><h2>Walkabout non trovato</h2><p>Controlla il link che ti hanno dato i facilitatori.</p></div>';
+  throw new Error('Walkabout non trovato');
+}
 const params = new URLSearchParams(location.search);
 const TINTE = { verde: '#2E8B57', giallo: '#f2b705', rosso: '#E63B4B' };
 
@@ -34,7 +40,7 @@ function luoghi() {
   const mappa = new Map(walk.tappe.map((t) => [t.id, { chiave: t.id, nome: t.nome, lat: t.lat, lng: t.lng, voci: [] }]));
   for (const e of contributi) {
     const k = chiaveLuogo(e);
-    if (!mappa.has(k)) mappa.set(k, { chiave: k, nome: e.stopName || 'Altro luogo', voci: [], extra: true });
+    if (!mappa.has(k)) mappa.set(k, { chiave: k, nome: e.stopName || 'Altro luogo', voci: [], extra: e.stopId === 'altro' });
     mappa.get(k).voci.push(e);
   }
   return [...mappa.values()];
@@ -42,7 +48,7 @@ function luoghi() {
 
 // ---------- mappa ----------
 
-const mappa = L.map('mappa', { scrollWheelZoom: false }).setView(walk.centro, 15);
+const mappa = L.map('mappa', { scrollWheelZoom: false }).setView(walk.centro || CENTRO_MAPPA, 14);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',

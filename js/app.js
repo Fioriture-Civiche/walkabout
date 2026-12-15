@@ -1,11 +1,19 @@
 // Strumento per ragazze e ragazzi: una tappa alla volta, cinque passi.
 
-import { walkCorrente, DOMANDE, CONSEGNE, COLORI, AUDIO_MAX_SEC } from './config.js';
-import { salvaContributo, sincronizza, inAttesa, nuovoId, DEMO, MAX_MEDIA } from './store.js';
+import { codiceWalk, DOMANDE, CONSEGNE, COLORI, AUDIO_MAX_SEC } from './config.js';
+import { salvaContributo, sincronizza, inAttesa, nuovoId, caricaWalk, DEMO, MAX_MEDIA } from './store.js';
 
-const walk = walkCorrente();
 const $ = (id) => document.getElementById(id);
 const schermata = $('schermata');
+
+const walk = await caricaWalk(codiceWalk() || (DEMO ? 'prova' : null));
+if (!walk) {
+  schermata.innerHTML = `
+    <div class="grande">🧭</div>
+    <h1 class="centro">Walkabout non trovato</h1>
+    <p class="centro">Controlla il link o inquadra di nuovo il codice QR che ti hanno dato i facilitatori.</p>`;
+  throw new Error('Walkabout non trovato');
+}
 const FACCE = { verde: '😊', giallo: '😐', rosso: '🙁' };
 const PASSI = ['luogo', 'feel', 'change', 'media', 'testo'];
 

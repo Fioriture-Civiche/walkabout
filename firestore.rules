@@ -1,8 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Contributi: chiunque abbia il link può leggere e aggiungere,
-    // nessuno può modificare o cancellare dall'app (si fa dalla console).
+    // Chi può usare la pagina di gestione: gli account Google di LAMA, più
+    // quelli elencati nella raccolta "gestori" (un documento per indirizzo email,
+    // da aggiungere a mano dalla console Firebase).
+    function gestore() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && (request.auth.token.email.matches('.*@agenzialama[.]eu')
+            || exists(/databases/$(database)/documents/gestori/$(request.auth.token.email)));
+    }
+
+    // Walkabout (titolo e tappe): chi ha il codice lo legge, solo i gestori
+    // vedono l'elenco e modificano.
+    match /walks/{walkId} {
+      allow get: if true;
+      allow list, write: if gestore();
+    }
+
+    // Contributi: chiunque abbia il link può leggere e aggiungere;
+    // solo i gestori possono cancellare; nessuno può modificare.
     match /walks/{walkId}/entries/{entryId} {
       allow read: if true;
       allow create: if request.resource.data.walkId == walkId
@@ -13,7 +30,8 @@ service cloud.firestore {
         && request.resource.data.stopName.size() <= 60
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 280;
-      allow update, delete: if false;
+      allow delete: if gestore();
+      allow update: if false;
     }
     // Foto e suoni: si leggono uno alla volta, niente elenco.
     match /walks/{walkId}/media/{entryId} {
@@ -22,14 +40,16 @@ service cloud.firestore {
         && request.resource.data.id == entryId
         && request.resource.data.dati is bytes
         && request.resource.data.tipo.matches('image/jpeg|audio/.*');
-      allow list, update, delete: if false;
+      allow delete: if gestore();
+      allow list, update: if false;
     }
     match /walks/{walkId}/notes/{noteId} {
       allow read: if true;
       allow create: if request.resource.data.walkId == walkId
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 4000;
-      allow update, delete: if false;
+      allow delete: if gestore();
+      allow update: if false;
     }
   }
 }

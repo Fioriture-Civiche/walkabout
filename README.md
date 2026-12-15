@@ -2,13 +2,22 @@
 
 Micro app per i walkabout con le ragazze e i ragazzi adolescenti (Quartiere 1 e Quartiere 4, Firenze).
 
+Tre pagine, due tipi di persone:
+
+**Chi partecipa** (ragazze e ragazzi) riceve un link o un QR:
+
 - `index.html?w=CODICE` – lo strumento sul telefono: tappa → come ti fa sentire → cambieresti qualcosa → foto o suono → parola libera.
-- `dashboard.html?w=CODICE` – la dashboard in tempo reale per la restituzione: mappa, colori per tappa, foto, suoni e parole, esportazione CSV.
-- `dashboard.html?w=CODICE&note=1` – la stessa dashboard con gli appunti dei facilitatori.
+- `dashboard.html?w=CODICE` – la dashboard in tempo reale per la restituzione: mappa, colori per tappa, foto, suoni e parole, esportazione CSV. Con `&note=1` compaiono gli appunti dei facilitatori.
 
-Sito pubblicato con GitHub Pages: `https://fioriture-civiche.github.io/walkabout/` (strumento) e `https://fioriture-civiche.github.io/walkabout/dashboard.html` (dashboard), seguiti da `?w=CODICE`.
+**Chi organizza** entra con l'account Google in:
 
-I codici dei walkabout (`q1`, `q4`, `prova`) e le tappe si definiscono in `js/config.js`.
+- `gestione.html` – creare un walkabout (ognuno ha il suo codice e quindi il suo link), aggiungere, togliere e riordinare le tappe, copiare link e QR, cancellare singoli contributi o tutto.
+
+Sito pubblicato con GitHub Pages: `https://fioriture-civiche.github.io/walkabout/`.
+
+Ogni uscita è un walkabout a sé: per un'uscita nuova si crea un walkabout nuovo dalla gestione, così i dati non si mescolano. Il walkabout `prova` esiste sempre e serve per fare pratica.
+
+Può gestire chi entra con un account `@agenzialama.eu`, più gli indirizzi aggiunti a mano nella raccolta `gestori` di Firestore (un documento per indirizzo, con l'email come nome). La regola è in `firestore.rules`.
 
 ## Dati raccolti
 
@@ -23,8 +32,9 @@ Finché `js/firebase-config.js` è vuoto l'app funziona in **modalità demo**: i
 Per la modalità reale serve un progetto Firebase sul **piano gratuito** (Spark, senza carta di credito). Si usano solo Firestore e Hosting: foto e suoni vengono salvati in Firestore, quindi non serve Storage.
 
 1. Creare il progetto su console.firebase.google.com e attivare **Firestore** (regione europea, es. `eur3`).
-2. Registrare un'app web e incollare la configurazione in `js/firebase-config.js`.
-3. Pubblicare regole e sito: `firebase deploy`.
+2. In **Authentication** attivare l'accesso con Google e aggiungere il dominio del sito tra i domini autorizzati.
+3. Registrare un'app web e incollare la configurazione in `js/firebase-config.js`.
+4. Pubblicare il contenuto di `firestore.rules` (console → Firestore → Regole).
 
 ## Identità visiva
 
@@ -38,4 +48,4 @@ poi aprire `http://localhost:8000/index.html?w=prova`. Fotocamera, microfono e p
 
 ## Attenzione
 
-Con le regole incluse, chi conosce l'indirizzo può leggere e aggiungere contributi; nessuno può modificarli o cancellarli dall'app (si fa dalla console Firebase). Trattandosi di foto e voci di minorenni, prima dell'uso vanno definiti informativa, consensi dei genitori e tempi di conservazione.
+Con le regole incluse, chi conosce il link di un walkabout può leggere e aggiungere contributi; solo chi gestisce può cancellarli. Trattandosi di foto e voci di minorenni, prima dell'uso vanno definiti informativa, consensi dei genitori e tempi di conservazione.
