@@ -26,7 +26,7 @@ Per la modalità reale serve un progetto Firebase sul **piano gratuito** (Spark,
 
 ## Identità visiva
 
-Colori, carattere (Poppins, incluso nel repository) e marchio stanno in `css/identita.css`, ripresi dal questionario (`Fioriture-Civiche/questionario`). È il file da copiare nei prossimi strumenti del progetto.
+`css/identita.css` e `vendor/poppins/` sono una copia del repository `Fioriture-Civiche/identita`, che è la fonte unica di colori, carattere e marchio. Le modifiche si fanno lì e poi si ricopiano qui.
 
 ## Provare in locale
 

@@ -1,6 +1,6 @@
 /* Identità visiva di Fioriture Civiche.
-   Stessi colori, carattere e marchio del questionario
-   (github.com/Fioriture-Civiche/questionario). Per cambiarla si tocca solo questo file. */
+   Copia di identita.css dal repository Fioriture-Civiche/identita (fonte unica):
+   le modifiche si fanno lì e poi si ricopiano qui. Cambiano solo i percorsi dei font. */
 
 @font-face { font-family: Poppins; font-weight: 400; font-display: swap; src: url(../vendor/poppins/poppins-latin-400-normal.woff2) format('woff2'); }
 @font-face { font-family: Poppins; font-weight: 500; font-display: swap; src: url(../vendor/poppins/poppins-latin-500-normal.woff2) format('woff2'); }
