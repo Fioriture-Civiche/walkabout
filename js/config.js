@@ -43,8 +43,14 @@ export const DOMANDE = {
 };
 
 export const CONSEGNE = {
+  mipiace: 'Qualcosa che ti piace di questo posto',
+  nonmipiace: 'Qualcosa che non ti piace di questo posto',
+  cambio: 'Qualcosa che cambieresti di questo posto',
+};
+
+// Etichette dei contributi arrivati prima che la consegna fosse divisa in tre.
+export const CONSEGNE_VECCHIE = {
   piace: 'Qualcosa che ti piace o non ti piace di questo posto',
-  cambio: 'Qualcosa che cambieresti o miglioreresti di questo posto',
 };
 
 export function codiceWalk() {

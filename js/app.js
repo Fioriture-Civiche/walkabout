@@ -156,7 +156,7 @@ const VAI = {
              .map(
                ([k, v]) => `
              <label class="scelta" style="font-size:16px;font-weight:500;min-height:0">
-               <input type="radio" name="consegna" value="${k}" ${(bozza.prompt || 'piace') === k ? 'checked' : ''}>
+               <input type="radio" name="consegna" value="${k}" ${bozza.prompt === k ? 'checked' : ''}>
                <span>${esc(v)}</span>
              </label>`,
              )
@@ -181,6 +181,14 @@ const VAI = {
       const r = schermata.querySelector('input[name=consegna]:checked');
       bozza.prompt = r ? r.value : null;
     };
+    // Senza una consegna scelta non si scatta né si registra (saltare resta possibile).
+    const radio = schermata.querySelectorAll('input[name=consegna]');
+    const abilita = () => {
+      const pronto = !radio.length || !!schermata.querySelector('input[name=consegna]:checked');
+      $('foto').disabled = $('audio').disabled = !pronto;
+    };
+    radio.forEach((r) => (r.onchange = abilita));
+    abilita();
     $('foto').onclick = () => {
       leggiConsegna();
       $('file').click();
