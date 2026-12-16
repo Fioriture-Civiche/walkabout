@@ -127,6 +127,7 @@ textarea.campo { min-height: 130px; resize: vertical; }
 }
 .primario { background: var(--accento); color: #fff; }
 .primario:disabled { opacity: .45; }
+.scelta.mezzo:disabled { opacity: .4; cursor: default; }
 .secondario { background: none; color: var(--tenue); font-weight: 600; }
 
 .fondo { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 16px; }

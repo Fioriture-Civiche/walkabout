@@ -1,6 +1,6 @@
 // Dashboard per la restituzione: si aggiorna da sola a ogni nuovo contributo.
 
-import { codiceWalk, DOMANDE, COLORI, CONSEGNE, CENTRO_MAPPA } from './config.js';
+import { codiceWalk, DOMANDE, COLORI, CONSEGNE, CONSEGNE_VECCHIE, CENTRO_MAPPA } from './config.js';
 import { ascoltaContributi, ascoltaNote, salvaNota, caricaMedia, caricaWalk, suUtente, nuovoId, DEMO } from './store.js';
 import { scaricaCsv } from './csv.js';
 
@@ -171,7 +171,7 @@ function disegnaGalleria() {
       <div class="corpo">
         <div class="dove"><i class="pallino ${esc(e.feel)}" title="${esc(DOMANDE.feel.opzioni[e.feel]?.etichetta)}"></i><i class="pallino ${esc(e.change)}" title="${esc(DOMANDE.change.opzioni[e.change]?.etichetta)}"></i>${esc(e.stopName)}</div>
         ${e.text ? `<p class="testo">“${esc(e.text)}”</p>` : ''}
-        <div class="meta">${ora(e.createdAt)}${e.prompt && CONSEGNE[e.prompt] ? ` · ${esc(CONSEGNE[e.prompt])}` : ''}</div>
+        <div class="meta">${ora(e.createdAt)}${e.prompt && (CONSEGNE[e.prompt] || CONSEGNE_VECCHIE[e.prompt]) ? ` · ${esc(CONSEGNE[e.prompt] || CONSEGNE_VECCHIE[e.prompt])}` : ''}</div>
       </div>`;
     const m = el.querySelector('img, audio');
     if (m) caricaMedia(e).then((u) => u && (m.src = u));

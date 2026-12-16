@@ -110,7 +110,7 @@ function scheda(walk, tutti) {
       </label>
       <div>
         <div class="etichetta-campo">Tappe</div>
-        <p class="nota-campo">Chi partecipa può sempre aggiungere “un altro posto” lungo il percorso. La consegna è la frase che compare al momento della foto o del suono: se la lasci vuota si usano le due standard.</p>
+        <p class="nota-campo">Chi partecipa può sempre aggiungere “un altro posto” lungo il percorso. La consegna è la frase che compare al momento della foto o del suono: se la lasci vuota si sceglie tra le tre standard.</p>
         <div id="tappe"></div>
         <button type="button" class="filtro" id="aggiungi">＋ Aggiungi tappa</button>
         <p class="nota-campo" id="aiuto-mappa" style="margin-top:14px"></p>
