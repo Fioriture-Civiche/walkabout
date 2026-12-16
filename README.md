@@ -21,7 +21,7 @@ Può gestire chi entra con un account `@agenzialama.eu`, più gli indirizzi aggi
 
 ## Dati raccolti
 
-Per ogni contributo: tappa, due risposte a colori, consegna scelta, foto o audio (massimo 20 secondi), testo facoltativo, posizione del telefono, ora, e un identificativo casuale del dispositivo (serve solo a contare i partecipanti). Non si chiedono nomi. Le foto vengono ridotte e ripulite dai metadati prima dell'invio.
+Per ogni contributo: tappa, due risposte a colori, consegna scelta, foto o audio (massimo 20 secondi), testo facoltativo, posizione del telefono (con la sua precisione in metri), ora, e un identificativo casuale del dispositivo (serve solo a contare i partecipanti). Non si chiedono nomi. Le foto vengono ridotte e ripulite dai metadati prima dell'invio.
 
 Ogni contributo è salvato prima sul telefono e poi inviato: se la rete cade, parte da solo appena torna (la pagina deve restare aperta).
 
@@ -49,3 +49,7 @@ poi aprire `http://localhost:8000/index.html?w=prova`. Fotocamera, microfono e p
 ## Attenzione
 
 Con le regole incluse, chi conosce il link di un walkabout può leggere e aggiungere contributi; solo chi gestisce può cancellarli e può leggere o scrivere gli appunti dei facilitatori. Lo scarico in CSV è riservato a chi gestisce, ma i contributi restano leggibili da chi ha il link (sono quelli che la dashboard mostra). Trattandosi di foto e voci di minorenni, prima dell'uso vanno definiti informativa, consensi dei genitori e tempi di conservazione.
+
+## Mappa della dashboard
+
+Sulla mappa c'è un cerchio per luogo, non uno per contributo: il numero al centro dice quanti contributi, gli spicchi come ci si sente; toccandolo si aprono risposte, parole e foto. I contributi di una tappa prevista stanno dove i facilitatori hanno messo la tappa in gestione, perché il GPS dei telefoni può sbagliare di centinaia di metri. La posizione dei telefoni decide solo dove disegnare i luoghi aggiunti lungo il percorso (e le tappe non posizionate); resta comunque nel CSV.

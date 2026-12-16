@@ -21,7 +21,7 @@ let contributi = [];
 let filtro = 'tutte';
 
 $('titolo').textContent = walk.titolo;
-$('sottotitolo').textContent = `${walk.luogo} · Fioriture Civiche`;
+$('sottotitolo').textContent = [walk.luogo, 'Fioriture Civiche'].filter(Boolean).join(' · ');
 $('demo').hidden = !DEMO;
 $('vai-walk').href = `index.html?w=${encodeURIComponent(walk.id)}`;
 $('vai-note').href = `dashboard.html?w=${encodeURIComponent(walk.id)}&note=1#sez-note`;
@@ -54,43 +54,101 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(mappa);
 const strato = L.layerGroup().addTo(mappa);
 let inquadrata = false;
+let aperto = null; // luogo con il fumetto aperto: si riapre quando la mappa si ridisegna
+let ridisegno = false;
 
-function disegnaMappa() {
+const mediana = (v) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
+
+// Dove disegnare un luogo. Una tappa prevista sta dove l'hanno messa i
+// facilitatori: il GPS dei telefoni sbaglia anche di centinaia di metri e
+// sparpaglierebbe i contributi della stessa tappa. La posizione dei telefoni
+// serve solo per i luoghi aggiunti lungo il percorso (o per le tappe non
+// ancora posizionate): lì si prende il punto di mezzo dei rilevamenti buoni.
+function puntoLuogo(l) {
+  if (l.lat != null) return [l.lat, l.lng];
+  const con = l.voci.filter((e) => e.lat != null);
+  const buoni = con.filter((e) => e.acc != null && e.acc <= 100);
+  const usa = buoni.length ? buoni : con;
+  return usa.length ? [mediana(usa.map((e) => e.lat)), mediana(usa.map((e) => e.lng))] : null;
+}
+
+// Un cerchio per luogo: il numero dice quanti contributi, gli spicchi come ci si sente.
+function iconaLuogo(l) {
+  const n = l.voci.length;
+  const lato = Math.round(Math.min(64, 38 + 2 * n));
+  let da = 0;
+  const spicchi = [...COLORI, null]
+    .map((c) => {
+      const q = l.voci.filter((e) => (c ? e.feel === c : !TINTE[e.feel])).length;
+      if (!q) return '';
+      const parte = (q / n) * 100;
+      const el = `<circle cx="21" cy="21" r="15.9155" fill="none" stroke="${c ? TINTE[c] : '#888'}" stroke-width="8" stroke-dasharray="${parte} ${100 - parte}" stroke-dashoffset="${-da}" transform="rotate(-90 21 21)"/>`;
+      da += parte;
+      return el;
+    })
+    .join('');
+  return L.divIcon({
+    className: 'segno-luogo',
+    iconSize: [lato, lato],
+    iconAnchor: [lato / 2, lato / 2],
+    popupAnchor: [0, -lato / 2],
+    html: `<svg viewBox="0 0 42 42" width="${lato}" height="${lato}" aria-hidden="true"><circle cx="21" cy="21" r="20.5" fill="#fff"/>${spicchi}<text x="21" y="21" text-anchor="middle" dominant-baseline="central">${n}</text></svg><span>${esc(l.nome)}</span>`,
+  });
+}
+
+function fumetto(l) {
+  const el = document.createElement('div');
+  el.className = 'fumetto';
+  el.innerHTML = `
+    <b>${esc(l.nome)}</b>
+    <div class="quanti">${l.voci.length} contribut${l.voci.length === 1 ? 'o' : 'i'}</div>
+    <h4>${esc(DOMANDE.feel.titolo)}</h4>${striscia(l.voci, 'feel')}
+    <h4>${esc(DOMANDE.change.titolo)}</h4>${striscia(l.voci, 'change')}
+    <div class="foto"></div>
+    <ul>${l.voci
+      .filter((e) => e.text)
+      .map((e) => `<li><i class="pallino ${esc(e.feel)}"></i>“${esc(e.text)}”</li>`)
+      .join('')}</ul>`;
+  for (const e of l.voci.filter((v) => v.mediaType === 'photo')) {
+    const img = document.createElement('img');
+    img.alt = `Foto: ${e.stopName}`;
+    el.querySelector('.foto').append(img);
+    caricaMedia(e).then((u) => u && (img.src = u));
+    img.onclick = () => {
+      if (!img.src) return;
+      $('zoom').querySelector('img').src = img.src;
+      $('zoom').showModal();
+    };
+  }
+  return el;
+}
+
+function disegnaMappa(elenco) {
+  ridisegno = true;
   strato.clearLayers();
   const punti = [];
-  for (const t of walk.tappe) {
-    if (t.lat == null) continue;
-    punti.push([t.lat, t.lng]);
-    L.marker([t.lat, t.lng], {
-      icon: L.divIcon({ className: '', html: `<div style="font-weight:700;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff">◆ ${esc(t.nome)}</div>` }),
-      interactive: false,
-    }).addTo(strato);
-  }
-  for (const e of contributi) {
-    if (e.lat == null) continue;
-    punti.push([e.lat, e.lng]);
-    L.circleMarker([e.lat, e.lng], {
-      radius: 10,
-      color: '#fff',
-      weight: 2,
-      fillColor: TINTE[e.feel] || '#888',
-      fillOpacity: 0.9,
-    })
-      .bindPopup(() => {
-        const el = document.createElement('div');
-        el.innerHTML =
-          `<b>${esc(e.stopName)}</b><br>${esc(DOMANDE.feel.opzioni[e.feel]?.etichetta)} · ${esc(DOMANDE.change.opzioni[e.change]?.etichetta)}` +
-          (e.text ? `<br><i>“${esc(e.text)}”</i>` : '');
-        if (e.mediaType === 'photo') {
-          const img = document.createElement('img');
-          img.style.cssText = 'display:block;width:180px;height:135px;object-fit:cover;border-radius:6px;margin-top:6px';
-          el.append(img);
-          caricaMedia(e).then((u) => u && (img.src = u));
-        }
-        return el;
-      })
+  let daRiaprire = null;
+  for (const l of elenco) {
+    const p = puntoLuogo(l);
+    if (!p) continue;
+    punti.push(p);
+    if (!l.voci.length) {
+      L.marker(p, {
+        icon: L.divIcon({ className: '', html: `<div style="font-weight:700;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff">◆ ${esc(l.nome)}</div>` }),
+        interactive: false,
+      }).addTo(strato);
+      continue;
+    }
+    const m = L.marker(p, { icon: iconaLuogo(l), title: l.nome, riseOnHover: true })
+      .bindPopup(() => fumetto(l), { maxWidth: 280, minWidth: 220, autoPanPaddingTopLeft: [50, 10] })
+      .on('popupopen', () => (aperto = l.chiave))
+      .on('popupclose', () => !ridisegno && (aperto = null))
       .addTo(strato);
+    if (l.chiave === aperto) daRiaprire = m;
   }
+  ridisegno = false;
+  if (daRiaprire) daRiaprire.openPopup();
+  else aperto = null;
   if (punti.length && !inquadrata) {
     mappa.fitBounds(L.latLngBounds(punti).pad(0.25), { maxZoom: 17 });
     inquadrata = true;
@@ -193,7 +251,7 @@ function disegna() {
   $('n-contributi').textContent = contributi.length;
   $('n-partecipanti').textContent = new Set(contributi.map((e) => e.deviceId)).size;
   $('n-luoghi').textContent = elenco.filter((l) => l.voci.length).length;
-  disegnaMappa();
+  disegnaMappa(elenco);
   disegnaTappe(elenco);
   disegnaFiltri(elenco);
   disegnaGalleria();
