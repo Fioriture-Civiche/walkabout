@@ -50,6 +50,7 @@ function mostra(html, passo) {
     $('passi').innerHTML = PASSI.map((_, n) => `<span class="${n <= i ? 'fatto' : ''}"></span>`).join('');
     $('indietro').onclick = () => (i === 0 ? home() : VAI[PASSI[i - 1]]());
   }
+  scriviPosizione();
   window.scrollTo(0, 0);
 }
 
@@ -60,25 +61,42 @@ async function aggiornaStato() {
 
 // ---------- posizione ----------
 
+// Si ascolta il GPS per tutta la compilazione e si tiene il rilevamento più
+// preciso: il primo che arriva è spesso sbagliato di centinaia di metri.
+let osserva = null;
+
+function scriviPosizione(errore) {
+  const el = $('pos');
+  if (!el) return;
+  if (posizione) el.textContent = `📍 Posizione rilevata (±${posizione.acc} m)`;
+  else if (errore) el.textContent = '📍 Posizione non disponibile: va bene lo stesso';
+}
+
+function fermaPosizione() {
+  if (osserva != null) navigator.geolocation.clearWatch(osserva);
+  osserva = null;
+}
+
 function chiediPosizione() {
+  fermaPosizione();
+  posizione = null; // mai riusare quella della tappa precedente
   if (!navigator.geolocation) return;
-  navigator.geolocation.getCurrentPosition(
+  osserva = navigator.geolocation.watchPosition(
     (p) => {
-      posizione = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
-      const el = $('pos');
-      if (el) el.textContent = '📍 Posizione rilevata';
+      const acc = Math.round(p.coords.accuracy);
+      if (posizione && posizione.acc <= acc) return;
+      posizione = { lat: p.coords.latitude, lng: p.coords.longitude, acc };
+      scriviPosizione();
     },
-    () => {
-      const el = $('pos');
-      if (el) el.textContent = '📍 Posizione non disponibile: va bene lo stesso';
-    },
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+    () => scriviPosizione(true),
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
   );
 }
 
 // ---------- schermate ----------
 
 function home() {
+  fermaPosizione();
   bozza = null;
   const voci = walk.tappe
     .map(
@@ -379,6 +397,7 @@ async function invia() {
     acc: posizione?.acc ?? null,
     createdAt: Date.now(),
   });
+  fermaPosizione();
   let restano;
   try {
     restano = await salvaContributo(entry, blob);
